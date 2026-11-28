@@ -614,7 +614,7 @@ jobs:
           s = open(mk, encoding='utf-8').read()
           a = '$(INSTALL_BIN) $(PKG_BUILD_DIR)/uci-defaults-oui-names $(1)/etc/uci-defaults/99-oui-names'
           assert s.count(a) == 1, 'makefile anchor not unique'
-          if 'oui_host_names' not in s:
+          if 'oui_host_names $(1)/usr/bin/oui_host_names' not in s:
               s = s.replace(a, a + '\n\t$(INSTALL_BIN) $(PKG_BUILD_DIR)/oui_host_names $(1)/usr/bin/oui_host_names')
               open(mk, 'w', encoding='utf-8').write(s)
           u = 'package/oui-vendor/files/uci-defaults-oui-names'
