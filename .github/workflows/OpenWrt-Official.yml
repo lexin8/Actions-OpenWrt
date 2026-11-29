@@ -329,6 +329,155 @@ jobs:
           echo "=== 精简后的时区条目数 ==="
           grep -c "Asia/Shanghai" files/usr/share/ucode/luci/zoneinfo.uc files/usr/lib/lua/luci/sys/zoneinfo/tzdata.lua
 
+      - name: Build config
+        run: |
+          cat > .config << 'EOF'
+          CONFIG_TARGET_x86=y
+          CONFIG_TARGET_x86_64=y
+          CONFIG_TARGET_x86_64_Generic=y
+          CONFIG_TARGET_KERNEL_PARTSIZE=100
+          CONFIG_TARGET_ROOTFS_PARTSIZE=1024
+          CONFIG_TARGET_ROOTFS_PERSIST_VAR=y
+          CONFIG_TARGET_ROOTFS_EXT4FS=n
+          CONFIG_PACKAGE_igmpproxy=y
+          # 基础工具
+          CONFIG_PACKAGE_which=y
+          CONFIG_PACKAGE_bash=y
+          CONFIG_PACKAGE_sudo=y
+          CONFIG_PACKAGE_wget-ssl=y
+          CONFIG_PACKAGE_curl=y
+          CONFIG_PACKAGE_unzip=y
+          CONFIG_PACKAGE_vim=y
+          CONFIG_PACKAGE_tcpdump=y
+          CONFIG_PACKAGE_bind-dig=y
+          CONFIG_PACKAGE_ethtool=y
+          CONFIG_PACKAGE_procps-ng=y
+          # 磁盘 / 分区 / 文件系统（刷机后补回数据分区、挂载 /opt/docker 用）
+          CONFIG_PACKAGE_kmod-fs-ext4=y
+          # 抓包 / 网络诊断 / 排障
+          CONFIG_PACKAGE_nmap=y
+          CONFIG_PACKAGE_jq=y
+          CONFIG_PACKAGE_openssl-util=y
+          CONFIG_PACKAGE_etherwake=y
+          CONFIG_PACKAGE_luci-app-ttyd=y
+          CONFIG_PACKAGE_luci-app-wol=y
+          # IPSec 内核模块（docker 里 hwdsl2/ipsec-vpn-server 强依赖 xfrm/esp/af_key）
+          # kmod-ipsec  = af_key + xfrm_algo + xfrm_ipcomp + xfrm_user
+          # kmod-ipsec4 = ah4 + esp4 + ipcomp4 + xfrm4_tunnel（IPv4 数据面，缺了容器能起但隧道不通）
+          CONFIG_PACKAGE_kmod-ipsec=y
+          CONFIG_PACKAGE_kmod-ipsec4=y
+          CONFIG_PACKAGE_kmod-nft-xfrm=y
+          # 宿主机不再编 IKE 守护进程：IKEv1(L2TP/IPsec-PSK) 与 IKEv2 全部由 docker 里
+          # Libreswan 4.15 + USE_DH2(modp1024) 承担，固件只保留 XFRM 接口支持（容器 xauth 模式用 ipsec-interface）。
+          CONFIG_PACKAGE_kmod-xfrm-interface=y
+          # L2TP/IPsec 模式（容器里 xl2tpd + pppd 走 l2tp_ppp，老固件同样装了这两个）
+          CONFIG_PACKAGE_kmod-l2tp=y
+          CONFIG_PACKAGE_kmod-pppol2tp=y
+          # 内核 CryptoAPI 算法（ESP 用 AES-CBC-SHA256 / AES-GCM 必需）
+          # 上一版固件实测：/proc/crypto 里只有 sha1、sha512，没有 sha256 与 hmac(sha256)，
+          # 导致 ESP 只能退到 AES-CBC-SHA1（strongSwan 侧报 netlink ENOSYS）。
+          CONFIG_PACKAGE_kmod-crypto-hash=y
+          CONFIG_PACKAGE_kmod-crypto-hmac=y
+          CONFIG_PACKAGE_kmod-crypto-cbc=y
+          CONFIG_PACKAGE_kmod-crypto-sha1=y
+          CONFIG_PACKAGE_kmod-crypto-sha256=y
+          CONFIG_PACKAGE_kmod-crypto-sha512=y
+          CONFIG_PACKAGE_kmod-crypto-ctr=y
+          CONFIG_PACKAGE_kmod-crypto-gcm=y
+          CONFIG_PACKAGE_kmod-crypto-ghash=y
+          CONFIG_PACKAGE_kmod-crypto-authenc=y
+          CONFIG_PACKAGE_kmod-crypto-des=y
+          CONFIG_PACKAGE_kmod-crypto-aead=y
+          CONFIG_PACKAGE_kmod-crypto-ecb=y
+          CONFIG_PACKAGE_kmod-crypto-md5=y
+          CONFIG_PACKAGE_kmod-crypto-seqiv=y
+          CONFIG_PACKAGE_kmod-crypto-geniv=y
+          CONFIG_PACKAGE_kmod-crypto-null=y
+          CONFIG_PACKAGE_kmod-crypto-chacha20poly1305=y
+          # 宿主机 xl2tpd（与老固件一致；老机装了但没启用，容器内自带一份在跑）
+          CONFIG_PACKAGE_xl2tpd=y
+          # 真正需要的基础设施（挂载 / HTTPS 证书）
+          CONFIG_PACKAGE_block-mount=y
+          CONFIG_PACKAGE_px5g-standalone=y
+          # LuCI 基础
+          CONFIG_PACKAGE_uhttpd=y
+          CONFIG_PACKAGE_uhttpd-mod-ubus=y
+          CONFIG_PACKAGE_luci=y
+          CONFIG_PACKAGE_luci-base=y
+          CONFIG_PACKAGE_luci-lib-nixio=y
+          CONFIG_PACKAGE_luci-lib-jsonc=y
+          CONFIG_PACKAGE_luci-lib-ip=y
+          CONFIG_PACKAGE_rpcd=y
+          CONFIG_PACKAGE_rpcd-mod-luci=y
+          CONFIG_PACKAGE_lua=y
+          CONFIG_PACKAGE_luci-mod-admin-full=y
+          CONFIG_PACKAGE_luci-mod-network=y
+          CONFIG_PACKAGE_luci-mod-firewall=y
+          CONFIG_PACKAGE_luci-mod-system=y
+          CONFIG_PACKAGE_luci-mod-status=y
+          # LuCI 语言：luci-i18n-* 包是 HIDDEN（没有 prompt），直接写 CONFIG_PACKAGE_luci-i18n-xxx=y
+          # 会被 make defconfig（conf --defconfig）丢弃。唯一起作用的开关是 LUCI_LANG_zh_Hans，
+          # 它是所有 luci-i18n-*-zh-cn 包的 DEFAULT 来源。
+          CONFIG_LUCI_LANG_zh_Hans=y
+          CONFIG_PACKAGE_luci-theme-bootstrap=y
+          CONFIG_PACKAGE_luci-theme-argon=y
+          # Docker 相关
+          CONFIG_PACKAGE_docker=y
+          CONFIG_PACKAGE_dockerd=y
+          CONFIG_PACKAGE_docker-compose=y
+          CONFIG_PACKAGE_luci-app-dockerman=y
+          CONFIG_PACKAGE_libnetwork=y
+          CONFIG_PACKAGE_kmod-nft-fib=y
+          CONFIG_PACKAGE_kmod-nf-flow=y
+          CONFIG_PACKAGE_kmod-nft-nat=y
+          CONFIG_PACKAGE_kmod-nft-offload=y
+          CONFIG_PACKAGE_kmod-ipt-raw=y
+          CONFIG_PACKAGE_kmod-ipt-conntrack=y
+          CONFIG_PACKAGE_kmod-ipt-nat=y
+          CONFIG_PACKAGE_kmod-libcgroup=y
+          CONFIG_PACKAGE_kmod-overlay=y
+          CONFIG_PACKAGE_kmod-veth=y
+          CONFIG_PACKAGE_kmod-bridge=y
+          CONFIG_PACKAGE_kmod-br-netfilter=y
+          # 隧道 / 网络协议（本机 network 里只有 pppoe/static/dhcp，不需要 ipip/vxlan/l2tp）
+          CONFIG_PACKAGE_kmod-tun=y
+          CONFIG_PACKAGE_luci-proto-ipv6=y
+          CONFIG_PACKAGE_luci-proto-ppp=y
+          # DDNS
+          CONFIG_PACKAGE_luci-app-ddns=y
+          CONFIG_PACKAGE_ddns-scripts=y
+          CONFIG_PACKAGE_ddns-scripts-cloudflare=y
+          # UDPXY
+          CONFIG_PACKAGE_luci-app-udpxy=y
+          # 防火墙
+          CONFIG_PACKAGE_luci-app-firewall=y
+          CONFIG_PACKAGE_firewall=y
+          CONFIG_PACKAGE_firewall4=y
+          CONFIG_PACKAGE_nftables=y
+          # dnsmasq-full 与 dnsmasq 提供同一批文件（/usr/sbin/dnsmasq、/etc/uci-defaults/…），
+          # 两者同时进 rootfs 会让 opkg 报 check_data_file_clashes 并中止 package/install。
+          # 必须显式关闭默认开启的 dnsmasq。
+          # CONFIG_PACKAGE_dnsmasq is not set
+          CONFIG_PACKAGE_dnsmasq-full=y
+          # OpenClash
+          CONFIG_PACKAGE_luci-app-openclash=y
+          # PassWall2：不编（本机只用 OpenClash，省掉 xray-core / chinadns-ng / tproxy 这一串依赖）
+          # 行为管理 / 应用过滤 (OAF)
+          CONFIG_PACKAGE_luci-app-oaf=y
+          CONFIG_PACKAGE_appfilter=y
+          CONFIG_PACKAGE_kmod-oaf=y
+          # 其它
+          CONFIG_PACKAGE_ucode-mod-socket=y
+          CONFIG_PACKAGE_ucode-mod-math=y
+          CONFIG_PACKAGE_uclient-fetch=y
+          CONFIG_PACKAGE_ip-full=y
+          CONFIG_PACKAGE_libpcap=y
+          CONFIG_PACKAGE_coreutils-timeout=y
+          # macvlan: docker macvlan network (iptv-server binds 192.168.10.68)
+          CONFIG_PACKAGE_kmod-macvlan=y
+          EOF
+          make defconfig
+          echo "✅ 配置完成 (openwrt v${{ matrix.version }})"
       - name: Verify Chinese language packages
         run: |
           # 语言开关若没生效，编译 4 小时后才会发现界面还是英文，所以这里提前 10 分钟失败
