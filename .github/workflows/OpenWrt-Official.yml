@@ -206,6 +206,57 @@ jobs:
           grep -n "Skip LAN-internal forwarding" "$F"
           echo "✅ OAF LAN-LAN patch applied"
 
+      # ==================== OAF 分类名汉化（Chat/Video/Shopping... 硬编码在 oafd 二进制里） ====================
+      # 英文分类名来自闭源 oafd，改不了二进制；在 LuCI controller 层把接口返回值翻成中文。
+      # 覆盖三处：get_class_list(用户/特征页) x2 + get_app_type_stats(首页 App 时长饼图)
+      - name: Localize OAF app class names (zh-CN)
+        run: |
+          set -e
+          python3 - << 'PYEOF'
+          import glob, os
+          CN = {'Chat':'聊天','Game':'游戏','Video':'视频','Shopping':'购物','Music':'音乐','Download':'下载','Website':'网页'}
+          CN_LUA = '{ ' + ', '.join('%s = "%s"' % (k, v) for k, v in CN.items()) + ' }'
+
+          def find(name):
+              c = glob.glob('package/OpenAppFilter/**/' + name, recursive=True)
+              assert len(c) == 1, '%s matches %d' % (name, len(c))
+              return c[0]
+
+          def patch(fn, marker, field):
+              p = find(fn)
+              s = open(p, encoding='utf-8').read()
+              if '_cn_class' in s:
+                  print(fn + ': already patched')
+                  return
+              assert s.count(marker) == 1, fn + ' marker=%d' % s.count(marker)
+              i = s.index(marker)
+              wj = 'luci.http.write_json(resp_obj.data)'
+              j = s.index(wj, i)
+              lead = s[s.rfind('\n', 0, j) + 1:j]
+              assert lead in ('\t\t', '  '), fn + ' indent=' + repr(lead)
+              inject = ('local _cn_class = ' + CN_LUA + '\n'
+                        '\t\tif type(resp_obj.data.' + field + ') == "table" then\n'
+                        '\t\t\tfor _, _it in ipairs(resp_obj.data.' + field + ') do\n'
+                        '\t\t\t\tif _it.name and _cn_class[_it.name] then _it.name = _cn_class[_it.name] end\n'
+                        '\t\t\tend\n'
+                        '\t\tend\n'
+                        '\t\t')
+              s = s[:j] + inject + s[j:]
+              open(p, 'w', encoding='utf-8', newline='\n').write(s)
+              print(fn + ': patched (' + field + ')')
+
+          patch('oaf_user.lua', 'req_obj.api = "class_list"', 'class_list')
+          patch('oaf_app_filter.lua', 'req_obj.api = "class_list"', 'class_list')
+          patch('oaf_dashboard.lua', 'req_obj.api = "get_global_app_type_stats"', 'types')
+          PYEOF
+          echo "--- 汉化校验 ---"
+          grep -rl "_cn_class" package/OpenAppFilter | sort
+          test "$(grep -rl '_cn_class' package/OpenAppFilter | wc -l)" -eq 3
+          for f in $(grep -rl '_cn_class' package/OpenAppFilter); do
+            test "$(grep -c 'name = _cn_class' "$f)" -ge 1
+          done
+          echo "✅ OAF class names localized"
+
       - name: Customize model and build date
         run: |
           BUILD_DATE="$(date +'%Y-%m-%d')"
