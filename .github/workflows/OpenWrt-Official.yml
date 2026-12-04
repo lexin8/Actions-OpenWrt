@@ -248,14 +248,20 @@ jobs:
           patch('oaf_user.lua', 'req_obj.api = "class_list"', 'class_list')
           patch('oaf_app_filter.lua', 'req_obj.api = "class_list"', 'class_list')
           patch('oaf_dashboard.lua', 'req_obj.api = "get_global_app_type_stats"', 'types')
+
+          print('--- verify ---')
+          ok = 0
+          for name in ('oaf_user.lua', 'oaf_app_filter.lua', 'oaf_dashboard.lua'):
+              p2 = find(name)
+              t = open(p2, encoding='utf-8').read()
+              assert '_cn_class' in t, name + ': cn map missing'
+              assert 'name = _cn_class[_it.name]' in t, name + ': apply line missing'
+              assert t.count('_cn_class') >= 2, name + ': bad count'
+              print('  OK ' + p2)
+              ok += 1
+          assert ok == 3, 'expected 3 patched files, got %d' % ok
+          print('OAF class names localized (zh-CN)')
           PYEOF
-          echo "--- 汉化校验 ---"
-          grep -rl "_cn_class" package/OpenAppFilter | sort
-          test "$(grep -rl '_cn_class' package/OpenAppFilter | wc -l)" -eq 3
-          for f in $(grep -rl '_cn_class' package/OpenAppFilter); do
-            test "$(grep -c 'name = _cn_class' "$f)" -ge 1
-          done
-          echo "✅ OAF class names localized"
 
       - name: Customize model and build date
         run: |
