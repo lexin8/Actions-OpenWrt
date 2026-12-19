@@ -1,0 +1,118 @@
+name: Cleanup Runs
+
+# 自动清理历史 Actions 运行记录（连带其产物），避免仓库越跑越肿。
+# 规则：每个 workflow 保留「最近 KEEP_RUNS 次」+「最近 KEEP_DAYS 天内」的记录，
+#       正在运行/排队的一律不碰，清理工作流自身不清理。
+# 手工触发可传参覆盖，例如保留 3 次 / 7 天。
+
+on:
+  schedule:
+    # 每天 UTC 18:00（北京时间次日 02:00）
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      keep_runs:
+        description: '每个 workflow 保留最近多少次运行'
+        required: false
+        default: '5'
+      keep_days:
+        description: '额外保留最近多少天内的运行'
+        required: false
+        default: '14'
+      dry_run:
+        description: '只打印不删除（true/false）'
+        required: false
+        default: 'false'
+
+permissions:
+  actions: write   # 删除 workflow run 需要 actions: write
+  contents: read
+
+concurrency:
+  group: cleanup-runs
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old workflow runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SELF: ${{ github.workflow }}
+          KEEP_RUNS: ${{ inputs.keep_runs || '5' }}
+          KEEP_DAYS: ${{ inputs.keep_days || '14' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          set -uo pipefail
+
+          now=$(date +%s)
+          cutoff=$(( now - KEEP_DAYS * 86400 ))
+          deleted=0; kept=0; running=0; failed=0
+
+          echo "仓库=$REPO  每个 workflow 保留最近 ${KEEP_RUNS} 次 + ${KEEP_DAYS} 天内  自身=${SELF}  试运行=${DRY_RUN}"
+
+          # 罗列全部 workflow（含 disabled 的，历史记录同样占地方）
+          gh api --paginate "repos/$REPO/actions/workflows?per_page=100" \
+            --jq '.workflows[] | "\(.id)\t\(.name)\t\(.state)"' > /tmp/wfs.tsv
+
+          while IFS=$'\t' read -r wid wname wstate; do
+            [ -z "${wid:-}" ] && continue
+            if [ "$wname" = "$SELF" ]; then
+              echo "--- 跳过本工作流: $wname"
+              continue
+            fi
+            echo "--- $wname (id=$wid, $wstate)"
+            idx=0
+            gh api --paginate "repos/$REPO/actions/workflows/$wid/runs?per_page=100" \
+              --jq '.workflow_runs[] | "\(.id)\t\(.status)\t\(.created_at)\t\(.conclusion // "-")"' \
+              > /tmp/runs.tsv
+            while IFS=$'\t' read -r rid status created concl; do
+              [ -z "${rid:-}" ] && continue
+              idx=$(( idx + 1 ))
+              if [ "$status" != "completed" ]; then
+                running=$(( running + 1 ))
+                echo "    保留 $rid（$status，进行中）"
+                continue
+              fi
+              if [ "$idx" -le "$KEEP_RUNS" ]; then
+                kept=$(( kept + 1 ))
+                echo "    保留 $rid（最近第 $idx 次，$concl）"
+                continue
+              fi
+              ts=$(date -d "$created" +%s 2>/dev/null || echo 0)
+              if [ "$ts" -ge "$cutoff" ]; then
+                kept=$(( kept + 1 ))
+                echo "    保留 $rid（$created，在 ${KEEP_DAYS} 天内）"
+                continue
+              fi
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "    [试运行] 将删除 $rid（$created，$concl）"
+                deleted=$(( deleted + 1 ))
+                continue
+              fi
+              if gh api -X DELETE "repos/$REPO/actions/runs/$rid" >/dev/null 2>&1; then
+                deleted=$(( deleted + 1 ))
+                echo "    删除 $rid（$created，$concl）"
+              else
+                failed=$(( failed + 1 ))
+                echo "    删除失败 $rid（$created，$concl）"
+              fi
+              sleep 0.3
+            done < /tmp/runs.tsv
+          done < /tmp/wfs.tsv
+
+          echo "===== 完成：删除 $deleted 次 / 保留 $kept 次 / 进行中 $running 次 / 失败 $failed 次 ====="
+          {
+            echo "## Actions 清理结果"
+            echo ""
+            echo "| 项 | 数量 |"
+            echo "| --- | --- |"
+            echo "| 删除 run | $deleted |"
+            echo "| 保留 run | $kept |"
+            echo "| 进行中跳过 | $running |"
+            echo "| 删除失败 | $failed |"
+            echo ""
+            echo "规则：每个 workflow 保留最近 ${KEEP_RUNS} 次 + ${KEEP_DAYS} 天内；试运行=${DRY_RUN}"
+          } >> "$GITHUB_STEP_SUMMARY"
