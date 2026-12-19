@@ -1,7 +1,7 @@
 name: Cleanup Runs
 
 # 自动清理历史 Actions 运行记录（连带其产物），避免仓库越跑越肿。
-# 规则：每个 workflow 保留「最近 KEEP_RUNS 次」+「最近 KEEP_DAYS 天内」的记录，
+# 规则：每个 workflow 只保留「最近 KEEP_RUNS 次」（默认 2 次）；KEEP_DAYS>0 时额外保留该天数内的记录，
 #       正在运行/排队的一律不碰，清理工作流自身不清理。
 # 手工触发可传参覆盖，例如保留 3 次 / 7 天。
 
@@ -14,11 +14,11 @@ on:
       keep_runs:
         description: '每个 workflow 保留最近多少次运行'
         required: false
-        default: '5'
+        default: '2'
       keep_days:
         description: '额外保留最近多少天内的运行'
         required: false
-        default: '14'
+        default: '0'
       dry_run:
         description: '只打印不删除（true/false）'
         required: false
@@ -41,8 +41,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           SELF: ${{ github.workflow }}
-          KEEP_RUNS: ${{ inputs.keep_runs || '5' }}
-          KEEP_DAYS: ${{ inputs.keep_days || '14' }}
+          KEEP_RUNS: ${{ inputs.keep_runs || '2' }}
+          KEEP_DAYS: ${{ inputs.keep_days || '0' }}
           DRY_RUN: ${{ inputs.dry_run || 'false' }}
         run: |
           set -uo pipefail
@@ -82,7 +82,7 @@ jobs:
                 continue
               fi
               ts=$(date -d "$created" +%s 2>/dev/null || echo 0)
-              if [ "$ts" -ge "$cutoff" ]; then
+              if [ "$KEEP_DAYS" -gt 0 ] && [ "$ts" -ge "$cutoff" ]; then
                 kept=$(( kept + 1 ))
                 echo "    保留 $rid（$created，在 ${KEEP_DAYS} 天内）"
                 continue
