@@ -263,6 +263,23 @@ jobs:
           print('OAF class names localized (zh-CN)')
           PYEOF
 
+      # ==================== MaoFan 主题 + 家庭网络仪表盘（四件套） ====================
+      # 上游仓库根目录不是 feed（四个包都在 packages/ 下），直接摊到 package/maofan/；
+      # OpenWrt 的 scan.mk 递归扫 Makefile，放一层子目录能被识别（也是作者 README 的推荐路径）。
+      - name: Add MaoFan theme & dashboard
+        run: |
+          set -e
+          rm -rf /tmp/maofan package/maofan
+          git clone --depth 1 https://github.com/huladabang/luci-theme-maofan.git /tmp/maofan
+          rm -rf /tmp/maofan/.git
+          mkdir -p package/maofan
+          cp -r /tmp/maofan/packages/* package/maofan/
+          for pkg in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+            test -f "package/maofan/$pkg/Makefile" || { echo "MISSING: $pkg"; exit 1; }
+            echo "OK package/maofan/$pkg"
+          done
+          grep -E 'PKG_VERSION' package/maofan/luci-theme-maofan/Makefile
+          ls package/maofan
       - name: Customize model and build date
         run: |
           BUILD_DATE="$(date +'%Y-%m-%d')"
@@ -386,6 +403,39 @@ jobs:
           echo "=== 精简后的时区条目数 ==="
           grep -c "Asia/Shanghai" files/usr/share/ucode/luci/zoneinfo.uc files/usr/lib/lua/luci/sys/zoneinfo/tzdata.lua
 
+      # ==================== 把 MaoFan 设为默认 LuCI 主题 ====================
+      # maofan 自带的 30-luci-theme-maofan 只注册主题名、不改 mediaurlbase（作者有意保留用户选择）；
+      # argon 的 30_luci-theme-argon 会在首次启动把 mediaurlbase 写成 /luci-static/argon。
+      # uci-defaults 按文件名字典序执行：'30-luci-theme-maofan'(0x2D) 先于 '30_luci-theme-argon'(0x5F)，
+      # 不干预的话刷完仍然是 Argon，所以用 99 号脚本在两者之后强制指定。
+      - name: Set MaoFan as default LuCI theme
+        run: |
+          set -e
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-luci-theme-maofan << 'EOF'
+          #!/bin/sh
+          # 默认使用 MaoFan 主题（排在 argon 的 30_ 之后执行）
+          uci -q set luci.themes.Maofan='/luci-static/maofan'
+          uci -q set luci.main.mediaurlbase='/luci-static/maofan'
+          uci -q commit luci
+          rm -f /tmp/luci-indexcache.*
+          exit 0
+          EOF
+          chmod 755 files/etc/uci-defaults/99-luci-theme-maofan
+          sh -n files/etc/uci-defaults/99-luci-theme-maofan && echo "OK default-theme script"
+
+          # 关掉主题自带的 Web 在线升级：默认每 24h 查 mao.fan，且能从 GitHub Releases 拉
+          # ipk/apk 覆盖固件内置版本；固件内保持"整包重编"更可控。
+          cat > files/etc/uci-defaults/99-luci-app-maofan << 'EOF'
+          #!/bin/sh
+          [ -f /etc/config/maofan ] || touch /etc/config/maofan
+          uci -q set maofan.main.update_check='0'
+          uci -q commit maofan
+          exit 0
+          EOF
+          chmod 755 files/etc/uci-defaults/99-luci-app-maofan
+          sh -n files/etc/uci-defaults/99-luci-app-maofan && echo "OK no-online-upgrade script"
+          ls -l files/etc/uci-defaults/
       - name: Build config
         run: |
           cat > .config << 'EOF'
@@ -478,6 +528,11 @@ jobs:
           CONFIG_LUCI_LANG_zh_Hans=y
           CONFIG_PACKAGE_luci-theme-bootstrap=y
           CONFIG_PACKAGE_luci-theme-argon=y
+          # MaoFan 主题 + 家庭网络仪表盘（四件套；默认主题由 files/ 下 99 号 uci-defaults 指定）
+          CONFIG_PACKAGE_luci-theme-maofan=y
+          CONFIG_PACKAGE_luci-app-maofan=y
+          CONFIG_PACKAGE_maofan-data=y
+          CONFIG_PACKAGE_maofan-stun=y
           # Docker 相关
           CONFIG_PACKAGE_docker=y
           CONFIG_PACKAGE_dockerd=y
@@ -535,6 +590,22 @@ jobs:
           EOF
           make defconfig
           echo "✅ 配置完成 (openwrt v${{ matrix.version }})"
+      - name: Verify MaoFan packages
+        run: |
+          MISSING=0
+          for pkg in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+            if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
+              echo "OK ${pkg}"
+            else
+              echo "MISSING ${pkg}"
+              MISSING=1
+            fi
+          done
+          for f in files/etc/uci-defaults/99-luci-theme-maofan files/etc/uci-defaults/99-luci-app-maofan; do
+            if [ -x "$f" ]; then echo "OK $f"; else echo "MISSING $f"; MISSING=1; fi
+          done
+          [ "$MISSING" = 0 ] || exit 1
+          echo "MaoFan packages + default-theme scripts ready"
       - name: Verify Chinese language packages
         run: |
           # 语言开关若没生效，编译 4 小时后才会发现界面还是英文，所以这里提前 10 分钟失败
