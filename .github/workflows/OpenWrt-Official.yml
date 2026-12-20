@@ -280,6 +280,21 @@ jobs:
           done
           grep -E 'PKG_VERSION' package/maofan/luci-theme-maofan/Makefile
           ls package/maofan
+      # MaoFan 上游速率是 bit 口径（bps/Kbps/Mbps/Gbps），这里统一改成字节口径（B/s、KB/s、MB/s、GB/s），
+      # 与流量统计的 KB/MB/GB 保持一致。补丁脚本以 base64 内嵌：任何一处没匹配上就直接编译失败，
+      # 避免上游改版后静默编出没打补丁的界面。
+      - name: Patch MaoFan rate units to bytes
+        run: |
+          set -e
+          echo 'IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQoiIiLmioogTWFvRmFuIOS4u+mimC/ku6rooajnm5jnmoTpgJ/njofljZXkvY3ku44gYnBzL0ticHMvTWJwcy9HYnBzIOaUueaIkCBCL3PjgIFLQi9z44CBTUIvc+OAgUdCL3PjgIIK55So5rOVOiBwYXRjaF9tYW9mYW5fdW5pdHMucHkgPGNvcmUuanM+IDxkYXNoYm9hcmQuanM+CuS7u+S9leS4gOWkhOayoeWMuemFjeS4iuWwseebtOaOpeWksei0pemAgOWHuu+8iOmBv+WFjeS4iua4uOaUueWKqOWQjumdmem7mOe8luWHuuayoeaJk+ihpeS4geeahOWbuuS7tu+8ieOAggoiIiIKaW1wb3J0IGlvCmltcG9ydCByZQppbXBvcnQgc3lzCgoKZGVmIGxvYWQocGF0aCk6CiAgICB3aXRoIGlvLm9wZW4ocGF0aCwgZW5jb2Rpbmc9J3V0Zi04JykgYXMgZjoKICAgICAgICByZXR1cm4gZi5yZWFkKCkKCgpkZWYgc2F2ZShwYXRoLCB0ZXh0KToKICAgIHdpdGggaW8ub3BlbihwYXRoLCAndycsIGVuY29kaW5nPSd1dGYtOCcsIG5ld2xpbmU9J1xuJykgYXMgZjoKICAgICAgICBmLndyaXRlKHRleHQpCgoKZGVmIHN1Yl9vbmNlKHRleHQsIHBhdHRlcm4sIHJlcGwsIHRhZyk6CiAgICBuZXcsIG4gPSByZS5zdWJuKHBhdHRlcm4sIGxhbWJkYSBtOiByZXBsLCB0ZXh0LCBmbGFncz1yZS5TKQogICAgaWYgbiAhPSAxOgogICAgICAgIHN5cy5leGl0KCdQQVRDSCBGQUlMRUQ6ICVzIChtYXRjaGVkICVkIHRpbWVzKScgJSAodGFnLCBuKSkKICAgIHJldHVybiBuZXcKCgojIC0tLS0tLS0tLS0tLS0tLS0gY29yZS5qczogcmF0ZVBhcnRzIC0+IOWtl+iKguWNleS9jSAtLS0tLS0tLS0tLS0tLS0tCkNPUkVfUkFURVBBUlRTID0gKAogICAgImZ1bmN0aW9uIHJhdGVQYXJ0cyh2KSB7XG4iCiAgICAiXHRpZiAodiA9PSBudWxsIHx8ICFOdW1iZXIuaXNGaW5pdGUodikpXG4iCiAgICAiXHRcdHJldHVybiB7IG51bTogJ1x1MjAxNCcsIHVuaXQ6ICcnIH07XG4iCiAgICAiXHR2YXIgbiA9IHY7IC8vIGJ5dGVzIHBlciBzZWNvbmQgKHBhdGNoZWQ6IHdhcyBiaXQtYmFzZWQpXG4iCiAgICAiXHRpZiAobiA+PSAxMDczNzQxODI0KVxuIgogICAgIlx0XHRyZXR1cm4geyBudW06IChuIC8gMTA3Mzc0MTgyNCkudG9GaXhlZCgyKSwgdW5pdDogJ0dCL3MnIH07XG4iCiAgICAiXHRpZiAobiA+PSAxMDQ4NTc2KVxuIgogICAgIlx0XHRyZXR1cm4geyBudW06IChuIC8gMTA0ODU3NikudG9GaXhlZCgxKSwgdW5pdDogJ01CL3MnIH07XG4iCiAgICAiXHRpZiAobiA+PSAxMDI0KVxuIgogICAgIlx0XHRyZXR1cm4geyBudW06IChuIC8gMTAyNCkudG9GaXhlZCgwKSwgdW5pdDogJ0tCL3MnIH07XG4iCiAgICAiXHRyZXR1cm4geyBudW06IG4udG9GaXhlZCgwKSwgdW5pdDogJ0IvcycgfTtcbiIKICAgICJ9IgopCgojIC0tLS0tLS0tLS0tLS0tLS0gZGFzaGJvYXJkLmpzIC0tLS0tLS0tLS0tLS0tLS0KQ0FMQ19ZID0gInZhciBtYnBzID0gTWF0aC5taW4oc3RhdGUubWF4LCBNYXRoLm1heCgwLCBieXRlc1BlclNlYyB8fCAwKSk7IgoKQ0hBUlRfTUFYID0gKAogICAgInZhciBwZWFrTUIgPSBwZWFrQnl0ZXMgLyAxMDQ4NTc2O1xuIgogICAgIlx0XHR2YXIgbWF4TUIgPSBwZWFrTUIgPD0gMC4xMjUgPyAwLjEyNVxuIgogICAgIlx0XHRcdDogcGVha01CIDw9IDAuMjUgPyAwLjI1XG4iCiAgICAiXHRcdFx0OiBwZWFrTUIgPD0gMC42MjUgPyAwLjYyNVxuIgogICAgIlx0XHRcdDogcGVha01CIDw9IDEuMjUgPyAxLjI1XG4iCiAgICAiXHRcdFx0OiBwZWFrTUIgPD0gMTIuNSA/IE1hdGguY2VpbChwZWFrTUIgLyAxLjI1KSAqIDEuMjVcbiIKICAgICJcdFx0XHQ6IHBlYWtNQiA8PSA1MCA/IE1hdGguY2VpbChwZWFrTUIgLyA1KSAqIDVcbiIKICAgICJcdFx0XHQ6IE1hdGguY2VpbChwZWFrTUIgLyAxMi41KSAqIDEyLjU7XG4iCiAgICAiXG4iCiAgICAiXHRcdHN0YXRlLnN0YXJ0ID0gc3RhcnQ7XG4iCiAgICAiXHRcdHN0YXRlLmVuZCA9IGVuZDtcbiIKICAgICJcdFx0c3RhdGUubWF4ID0gbWF4TUIgKiAxMDQ4NTc2OyAvLyBieXRlcy9zLCB1c2VkIGJ5IGNhbGNZKClcbiIKICAgICJcdFx0dmFyIG1heCA9IHN0YXRlLm1heDtcbiIKICAgICJcdFx0c2V0QXhpc0xlZnQobWF4TUIgPj0gMTAwMCA/IDYyIDogKG1heE1CID49IDEwMCA/IDY1IDogNTgpKTsiCikKCiMg5rOo5oSP77ya5pyr5bC+5LiN5YaZ5pS25bC+5aSn5ous5Y+377yM5Y6f5paH5Lu26YeM55qEICJ9IiDkvJrmjqXlnKjooaXkuIHlkI7pnaLnu6fnu63pl63lkIggZWxzZSDliIbmlK8KQVhJU19MQUJFTCA9ICgKICAgICJ2YXIgbGFiZWxNQiA9IChtYXggKiAoMSAtIGkgLyA0KSkgLyAxMDQ4NTc2O1xuIgogICAgIlx0XHRcdHZhciBsYWJlbFRleHQ7XG4iCiAgICAiXHRcdFx0aWYgKGxhYmVsTUIgPj0gMTAwMCkge1xuIgogICAgIlx0XHRcdFx0dmFyIGdicyA9IGxhYmVsTUIgLyAxMDAwO1xuIgogICAgIlx0XHRcdFx0bGFiZWxUZXh0ID0gKGdicyA+PSAxMCA/IE1hdGgucm91bmQoZ2JzKSA6IGdicy50b0ZpeGVkKDEpLnJlcGxhY2UoL1xcLjAkLywgJycpKSArICcgR0Ivcyc7XG4iCiAgICAiXHRcdFx0fSBlbHNlIGlmIChsYWJlbE1CID49IDEpIHtcbiIKICAgICJcdFx0XHRcdGxhYmVsVGV4dCA9IChsYWJlbE1CID49IDEwID8gTWF0aC5yb3VuZChsYWJlbE1CKSA6IGxhYmVsTUIudG9GaXhlZCgxKS5yZXBsYWNlKC9cXC4wJC8sICcnKSkgKyAnIE1CL3MnO1xuIgogICAgIlx0XHRcdH0gZWxzZSB7XG4iCiAgICAiXHRcdFx0XHRsYWJlbFRleHQgPSBNYXRoLnJvdW5kKGxhYmVsTUIgKiAxMDI0KSArICcgS0Ivcyc7IgopCgoKZGVmIG1haW4oKToKICAgIGlmIGxlbihzeXMuYXJndikgIT0gMzoKICAgICAgICBzeXMuZXhpdCgndXNhZ2U6IHBhdGNoX21hb2Zhbl91bml0cy5weSA8Y29yZS5qcz4gPGRhc2hib2FyZC5qcz4nKQogICAgY29yZV9wYXRoLCBkYXNoX3BhdGggPSBzeXMuYXJndlsxXSwgc3lzLmFyZ3ZbMl0KCiAgICBjb3JlID0gbG9hZChjb3JlX3BhdGgpCiAgICBjb3JlID0gc3ViX29uY2UoY29yZSwgciJmdW5jdGlvbiByYXRlUGFydHNcKHZcKSBcey4qP1xuXH0iLCBDT1JFX1JBVEVQQVJUUywgJ2NvcmUucmF0ZVBhcnRzJykKICAgIGZvciBiYWQgaW4gKCInR2JwcyciLCAiJ01icHMnIiwgIidLYnBzJyIsICInYnBzJyIpOgogICAgICAgIGlmIGJhZCBpbiBjb3JlOgogICAgICAgICAgICBzeXMuZXhpdCgnUEFUQ0ggRkFJTEVEOiBiaXQgdW5pdHMgc3RpbGwgcHJlc2VudCBpbiBjb3JlLmpzOiAlcycgJSBiYWQpCiAgICBzYXZlKGNvcmVfcGF0aCwgY29yZSkKCiAgICBkYXNoID0gbG9hZChkYXNoX3BhdGgpCiAgICBkYXNoID0gc3ViX29uY2UoZGFzaCwKICAgICAgICAgICAgICAgICAgICByInZhciBtYnBzID0gTWF0aFwubWluXChzdGF0ZVwubWF4LCBNYXRoXC5tYXhcKDAsIFwoYnl0ZXNQZXJTZWMgXHxcfCAwXCkgXCogOCAvIDFlNlwpXCk7IiwKICAgICAgICAgICAgICAgICAgICBDQUxDX1ksICdkYXNoYm9hcmQuY2FsY1knKQogICAgZGFzaCA9IHN1Yl9vbmNlKGRhc2gsCiAgICAgICAgICAgICAgICAgICAgciJ2YXIgcGVha01icHMgPSBwZWFrQnl0ZXMgXCogOCAvIDFlNjsuKj9zZXRBeGlzTGVmdFwoW15cbl0qXCk7IiwKICAgICAgICAgICAgICAgICAgICBDSEFSVF9NQVgsICdkYXNoYm9hcmQuY2hhcnRNYXgnKQogICAgZGFzaCA9IHN1Yl9vbmNlKGRhc2gsCiAgICAgICAgICAgICAgICAgICAgciJ2YXIgbGFiZWxWYWwgPSBtYXggXCogXCgxIC0gaSAvIDRcKTsuKj9cKyAnIE1icHMnOyIsCiAgICAgICAgICAgICAgICAgICAgQVhJU19MQUJFTCwgJ2Rhc2hib2FyZC5heGlzTGFiZWwnKQogICAgIyDlj6rlhYHorrggV2ktRmkg5Y2P5ZWG6YCf546H6YKj5LiA5aSE5L+d55WZIE1icHPvvIjml6Dnur/nirbmgIHmnKzmnaXlsLHmmK8gTWJpdCDlj6PlvoTvvIkKICAgIGlmIGRhc2guY291bnQoIk1icHMiKSAhPSAxOgogICAgICAgIHN5cy5leGl0KCdQQVRDSCBGQUlMRUQ6IHVuZXhwZWN0ZWQgTWJwcyBjb3VudCBpbiBkYXNoYm9hcmQuanM6ICVkJyAlIGRhc2guY291bnQoIk1icHMiKSkKICAgIHNhdmUoZGFzaF9wYXRoLCBkYXNoKQogICAgcHJpbnQoJ09LIHBhdGNoZWQgcmF0ZSB1bml0cyAtPiBCL3MsIEtCL3MsIE1CL3MsIEdCL3MnKQoKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICBtYWluKCkK' | base64 -d > /tmp/patch_maofan_units.py
+          python3 --version
+          MJ=package/maofan/luci-app-maofan/htdocs/luci-static/resources/maofan
+          python3 /tmp/patch_maofan_units.py "$MJ/core.js" "$MJ/dashboard.js"
+          node --check "$MJ/core.js"
+          node --check "$MJ/dashboard.js"
+          grep -q "unit: 'KB/s'" "$MJ/core.js"
+          grep -q "' KB/s'" "$MJ/dashboard.js"
+          echo "OK rate units -> KB/s, MB/s, GB/s"
       - name: Customize model and build date
         run: |
           BUILD_DATE="$(date +'%Y-%m-%d')"
@@ -533,6 +548,9 @@ jobs:
           CONFIG_PACKAGE_luci-app-maofan=y
           CONFIG_PACKAGE_maofan-data=y
           CONFIG_PACKAGE_maofan-stun=y
+          # 流量统计：MaoFan 仪表盘的「今日/近7天/月度」精确总量走 nlbwmon 的 /usr/sbin/nlbw
+          # （不装时 collector 退回读 /proc/net/nf_conntrack，只能出当日累计）
+          CONFIG_PACKAGE_nlbwmon=y
           # Docker 相关
           CONFIG_PACKAGE_docker=y
           CONFIG_PACKAGE_dockerd=y
@@ -604,6 +622,12 @@ jobs:
           for f in files/etc/uci-defaults/99-luci-theme-maofan files/etc/uci-defaults/99-luci-app-maofan; do
             if [ -x "$f" ]; then echo "OK $f"; else echo "MISSING $f"; MISSING=1; fi
           done
+          if grep -q '^CONFIG_PACKAGE_nlbwmon=y' .config; then
+            echo "OK nlbwmon"
+          else
+            echo "MISSING nlbwmon"
+            MISSING=1
+          fi
           [ "$MISSING" = 0 ] || exit 1
           echo "MaoFan packages + default-theme scripts ready"
       - name: Verify Chinese language packages
