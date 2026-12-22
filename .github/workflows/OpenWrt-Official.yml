@@ -1,6 +1,6 @@
 name: OpenWrt-Official
 
-# 纯官方 OpenWrt 源码编译 x86_64 固件，一次同时产出 25.12.6 与 24.10.4 两个版本
+# 纯官方 OpenWrt 源码编译 x86_64 固件，一次同时产出 25.12.7 与 24.10.4 两个版本
 # 不含 fanchmwrt 的 fcm/fwx 组件；行为管理用同源上游 OAF（含 LAN↔LAN 流量跳过补丁）
 # IKE 守护进程不在固件内，L2TP/IPsec-PSK 与 IKEv2 全部由 docker 里的 Libreswan 4.15(DH2) 承担
 
@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 25.12.6：改用 openwrt-25.12 维护分支，跟随该系列最新提交
-          - version: '25.12.6'
+          # 25.12.7：改用 openwrt-25.12 维护分支，跟随该系列最新提交
+          - version: '25.12.7'
             ref: openwrt-25.12
           # 24.10.4：改用 openwrt-24.10 维护分支，跟随该系列最新提交。
           # 注意产物实际版本号可能高于 24.10.4，以源码 include/version.mk 为准。
@@ -826,12 +826,12 @@ jobs:
         run: |
           NPROC="$(nproc)"
           cat >> "$GITHUB_STEP_SUMMARY" << 'EOF'
-          # 📦 OpenWrt Official (24.10.4 / 25.12.6) Build Summary
+          # 📦 OpenWrt Official (24.10.4 / 25.12.7) Build Summary
 
           <table>
           <tr>
             <td><strong>📡 Source</strong></td>
-            <td><a href="https://github.com/openwrt/openwrt/tree/v25.12.6"><code>v25.12.6</code></a> / <a href="https://github.com/openwrt/openwrt/tree/v24.10.4"><code>v24.10.4</code></a></td>
+            <td><a href="https://github.com/openwrt/openwrt/tree/v25.12.7"><code>v25.12.7</code></a> / <a href="https://github.com/openwrt/openwrt/tree/v24.10.4"><code>v24.10.4</code></a></td>
           </tr>
           <tr>
             <td><strong>🔗 Workflow Run</strong></td>
