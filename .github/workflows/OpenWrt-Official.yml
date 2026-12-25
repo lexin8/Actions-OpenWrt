@@ -370,6 +370,52 @@ jobs:
           chmod 755 files/etc/uci-defaults/99-maofan-dnslog
           sh -n files/etc/uci-defaults/99-maofan-dnslog && echo "OK dnsmasq-log script"
           ls -l files/etc/uci-defaults/
+
+      - name: Persistent LuCI login (15 days) and force HTTPS
+        run: |
+          set -e
+          DISP="$(find feeds/luci -path '*/luci-base/ucode/dispatcher.uc' | head -n 1)"
+          [ -n "$DISP" ] || { echo "dispatcher.uc not found"; exit 1; }
+          echo "dispatcher: $DISP"
+          python3 - "$DISP" <<'PY'
+          import sys
+          p = sys.argv[1]
+          s = open(p, encoding='utf-8').read()
+          old = "http.header('Set-Cookie', `${cookie_name}=${session.sid}; path=${build_url()}; SameSite=strict; HttpOnly${cookie_secure}`);"
+          new = "let cookie_maxage = +uci.get('luci', 'sauth', 'sessiontime') || 3600;\n\t\t\t\thttp.header('Set-Cookie', `${cookie_name}=${session.sid}; path=${build_url()}; Max-Age=${cookie_maxage}; SameSite=strict; HttpOnly${cookie_secure}`);"
+          if "Max-Age=${cookie_maxage}" in s:
+              print("already patched")
+          elif s.count(old) == 1:
+              open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
+              print("patched Max-Age from luci.sauth.sessiontime")
+          else:
+              sys.exit("Set-Cookie line not found/unexpected count in " + p)
+          PY
+          grep -Fq 'Max-Age=${cookie_maxage}' "$DISP"
+          grep -Fq 'let cookie_maxage' "$DISP"
+          mkdir -p files/usr/share/ucode/luci
+          cp "$DISP" files/usr/share/ucode/luci/dispatcher.uc
+          cmp -s "$DISP" files/usr/share/ucode/luci/dispatcher.uc
+
+          mkdir -p files/etc/uci-defaults
+          cat > files/etc/uci-defaults/99-luci-session-https << 'EOF'
+          #!/bin/sh
+          # LuCI 登录缓存 15 天 + HTTP 强制跳转 HTTPS
+          uci -q get luci.sauth >/dev/null 2>&1 || uci -q set luci.sauth='internal'
+          uci -q set luci.sauth.sessionpath='/tmp/luci-sessions'
+          uci -q set luci.sauth.sessiontime='1296000'
+          uci -q commit luci
+          uci -q set uhttpd.main.redirect_https='1'
+          uci -q commit uhttpd
+          rm -f /tmp/luci-indexcache.*
+          exit 0
+          EOF
+          chmod 755 files/etc/uci-defaults/99-luci-session-https
+          sh -n files/etc/uci-defaults/99-luci-session-https
+          grep -q "sessiontime='1296000'" files/etc/uci-defaults/99-luci-session-https
+          grep -q "redirect_https='1'" files/etc/uci-defaults/99-luci-session-https
+          echo "OK LuCI 15-day login cookie + HTTPS redirect"
+
       - name: Build config
         run: |
           cat > .config << 'EOF'
@@ -535,7 +581,7 @@ jobs:
               MISSING=1
             fi
           done
-          for f in files/etc/uci-defaults/99-luci-theme-maofan files/etc/uci-defaults/99-luci-app-maofan files/etc/uci-defaults/99-maofan-dnslog files/etc/uci-defaults/98-maofan-gecoos; do
+          for f in files/etc/uci-defaults/99-luci-theme-maofan files/etc/uci-defaults/99-luci-app-maofan files/etc/uci-defaults/99-maofan-dnslog files/etc/uci-defaults/98-maofan-gecoos files/etc/uci-defaults/99-luci-session-https; do
             if [ -x "$f" ]; then echo "OK $f"; else echo "MISSING $f"; MISSING=1; fi
           done
           if [ -f package/maofan/maofan-data/root/usr/share/maofan/gecoos-sync.sh ]; then echo "OK gecoos-sync.sh"; else echo "MISSING gecoos-sync.sh"; MISSING=1; fi
