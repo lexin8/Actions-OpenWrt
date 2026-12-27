@@ -126,15 +126,15 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/maofan package/maofan
-          git clone --depth 1 https://github.com/lexin8/luci-theme-maofan-glass.git /tmp/maofan
+          git clone --depth 1 https://github.com/lexin8/luci-app-maofan-glass.git /tmp/maofan
           rm -rf /tmp/maofan/.git
           mkdir -p package/maofan
           cp -r /tmp/maofan/packages/* package/maofan/
-          for pkg in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+          for pkg in luci-theme-maofan-glass luci-app-maofan-glass maofan-glass-data maofan-glass-stun; do
             test -f "package/maofan/$pkg/Makefile" || { echo "MISSING: $pkg"; exit 1; }
             echo "OK package/maofan/$pkg"
           done
-          grep -E 'PKG_VERSION' package/maofan/luci-theme-maofan/Makefile
+          grep -E 'PKG_VERSION' package/maofan/luci-theme-maofan-glass/Makefile
           ls package/maofan
       - name: Prepare MaoFan firmware overlays
         run: |
@@ -158,11 +158,11 @@ jobs:
       - name: Verify MaoFan cloud features
         run: |
           set -e
-          MJ=package/maofan/luci-app-maofan/htdocs/luci-static/resources/maofan
-          OVERVIEW=package/maofan/luci-app-maofan/htdocs/luci-static/resources/view/maofan/overview.js
-          DATA=package/maofan/maofan-data/root/usr/share/maofan
-          RPC=package/maofan/maofan-data/root/usr/libexec/rpcd/maofan
-          ACL=package/maofan/luci-app-maofan/root/usr/share/rpcd/acl.d/luci-app-maofan.json
+          MJ=package/maofan/luci-app-maofan-glass/htdocs/luci-static/resources/maofan
+          OVERVIEW=package/maofan/luci-app-maofan-glass/htdocs/luci-static/resources/view/maofan/overview.js
+          DATA=package/maofan/maofan-glass-data/root/usr/share/maofan
+          RPC=package/maofan/maofan-glass-data/root/usr/libexec/rpcd/maofan
+          ACL=package/maofan/luci-app-maofan-glass/root/usr/share/rpcd/acl.d/luci-app-maofan-glass.json
           grep -q "unit: 'KB/s'" "$MJ/core.js"
           grep -q "' KB/s'" "$MJ/dashboard.js"
           grep -q 'client-names.json' "$DATA/collector.uc"
@@ -484,10 +484,10 @@ jobs:
           CONFIG_PACKAGE_luci-theme-bootstrap=y
           CONFIG_PACKAGE_luci-theme-argon=y
           # MaoFan 主题 + 家庭网络仪表盘（四件套；默认主题由 files/ 下 99 号 uci-defaults 指定）
-          CONFIG_PACKAGE_luci-theme-maofan=y
-          CONFIG_PACKAGE_luci-app-maofan=y
-          CONFIG_PACKAGE_maofan-data=y
-          CONFIG_PACKAGE_maofan-stun=y
+          CONFIG_PACKAGE_luci-theme-maofan-glass=y
+          CONFIG_PACKAGE_luci-app-maofan-glass=y
+          CONFIG_PACKAGE_maofan-glass-data=y
+          CONFIG_PACKAGE_maofan-glass-stun=y
           # 流量统计：MaoFan 仪表盘的「今日/近7天/月度」精确总量走 nlbwmon 的 /usr/sbin/nlbw
           # （不装时 collector 退回读 /proc/net/nf_conntrack，只能出当日累计）
           CONFIG_PACKAGE_nlbwmon=y
@@ -548,7 +548,7 @@ jobs:
       - name: Verify MaoFan packages
         run: |
           MISSING=0
-          for pkg in luci-theme-maofan luci-app-maofan maofan-data maofan-stun; do
+          for pkg in luci-theme-maofan-glass luci-app-maofan-glass maofan-glass-data maofan-glass-stun; do
             if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
               echo "OK ${pkg}"
             else
@@ -559,8 +559,8 @@ jobs:
           for f in files/etc/uci-defaults/99-luci-theme-maofan files/etc/uci-defaults/99-luci-app-maofan files/etc/uci-defaults/99-maofan-dnslog files/etc/uci-defaults/98-maofan-gecoos files/etc/uci-defaults/99-luci-session-https; do
             if [ -x "$f" ]; then echo "OK $f"; else echo "MISSING $f"; MISSING=1; fi
           done
-          if [ -f package/maofan/maofan-data/root/usr/share/maofan/gecoos-sync.sh ]; then echo "OK gecoos-sync.sh"; else echo "MISSING gecoos-sync.sh"; MISSING=1; fi
-          if [ -f package/maofan/maofan-data/root/usr/share/maofan/url_summary.uc ]; then echo "OK url_summary.uc"; else echo "MISSING url_summary.uc"; MISSING=1; fi
+          if [ -f package/maofan/maofan-glass-data/root/usr/share/maofan/gecoos-sync.sh ]; then echo "OK gecoos-sync.sh"; else echo "MISSING gecoos-sync.sh"; MISSING=1; fi
+          if [ -f package/maofan/maofan-glass-data/root/usr/share/maofan/url_summary.uc ]; then echo "OK url_summary.uc"; else echo "MISSING url_summary.uc"; MISSING=1; fi
           if grep -q '^CONFIG_PACKAGE_nlbwmon=y' .config; then
             echo "OK nlbwmon"
           else
@@ -776,7 +776,7 @@ jobs:
           | `luci-app-ddns` | official feeds |
           | `luci-app-udpxy` | official feeds |
           | `luci-app-firewall` | official feeds |
-          | `luci-theme-maofan` / `luci-app-maofan` | lexin8/luci-theme-maofan-glass |
+          | `luci-theme-maofan-glass` / `luci-app-maofan-glass` | lexin8/luci-app-maofan-glass |
           | `luci-theme-argon` | jerrykuku/luci-theme-argon |
 
           > ℹ️ *已移除 OAF（OpenAppFilter）；活跃 URL 与按天浏览记录改用 dnsmasq 查询日志 + 域名知识库，
