@@ -126,7 +126,7 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/maofan package/maofan
-          git clone --depth 1 https://github.com/lexin8/luci-app-maofan-glass.git /tmp/maofan
+          git clone --depth 1 https://github.com/lexin8/luci-theme-maofan-glass.git /tmp/maofan
           rm -rf /tmp/maofan/.git
           mkdir -p package/maofan
           cp -r /tmp/maofan/packages/* package/maofan/
@@ -793,7 +793,7 @@ jobs:
           | `luci-app-ddns` | official feeds |
           | `luci-app-udpxy` | official feeds |
           | `luci-app-firewall` | official feeds |
-          | `luci-theme-maofan-glass`（含仪表盘） | lexin8/luci-app-maofan-glass |
+          | `luci-theme-maofan-glass`（含仪表盘） | lexin8/luci-theme-maofan-glass |
           | `luci-theme-argon` | jerrykuku/luci-theme-argon |
 
           > ℹ️ *已移除 OAF（OpenAppFilter）；活跃 URL 与按天浏览记录改用 dnsmasq 查询日志 + 域名知识库，
